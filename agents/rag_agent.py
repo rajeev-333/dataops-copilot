@@ -79,5 +79,5 @@ If the answer is not in the context, say: 'This information is not in the docume
                 print(f"⏳ Waiting {wait}s...")
                 time.sleep(wait)
             else:
-                return f"RAG could not retrieve answer: {err[:100]}"
+                return f"RAG_FAILED: {err[:150]}"
     return "RAG_FAILED: rate limit after 3 retries"

@@ -39,10 +39,10 @@ def generate_report(question: str, sql_answer: str = None,
                 ("system", """You are a Report Agent. Write a clear, professional answer.
 Use ONLY the data provided. Do NOT invent numbers or facts.
 Use markdown formatting. Be concise."""),
-                ("human", f"Question: {question}\n\nData:\n{context}\n\nFinal Answer:")
+                ("human", "Question: {question}\n\nData:\n{context}\n\nFinal Answer:")
             ])
             chain = prompt | llm
-            response = chain.invoke({})
+            response = chain.invoke({"question": question, "context": context})
             return response.content
         except Exception as e:
             err = str(e)

@@ -47,7 +47,7 @@ def get_sql_answer(question: str) -> str:
 
             # Step 1: Generate SQL
             sql_prompt = ChatPromptTemplate.from_messages([
-                ("system", f"""You are an expert SQL generator for SQLite. Write a single valid SQLite query.
+                ("system", """You are an expert SQL generator for SQLite. Write a single valid SQLite query.
 Return ONLY the raw SQL — no explanation, no markdown, no backticks.
 
 CRITICAL: The database has EXACTLY these tables (do NOT invent other names):
@@ -65,7 +65,7 @@ Full schema:
             ])
 
             sql_chain = sql_prompt | llm
-            sql_response = sql_chain.invoke({"question": question})
+            sql_response = sql_chain.invoke({"schema": schema, "question": question})
             sql_query = sql_response.content.strip().strip("```sql").strip("```").strip()
 
             # Step 2: Auto-correct table name hallucinations
