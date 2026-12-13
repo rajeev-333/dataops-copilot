@@ -2,7 +2,7 @@ import os, sys, time
 sys.path.append(os.path.join(os.path.dirname(__file__), '..'))
 from dotenv import load_dotenv
 from pathlib import Path
-from typing import TypedDict, Optional
+from typing import TypedDict, Optional, List
 from langchain_groq import ChatGroq
 from langchain_core.prompts import ChatPromptTemplate
 from langgraph.graph import StateGraph, END
@@ -22,8 +22,14 @@ class GraphState(TypedDict):
     rag_answer: Optional[str]
     dq_report: Optional[str]
     final_answer: Optional[str]
+    errors: Optional[List[str]]
+
+def _record_error(errors: List[str], label: str, message: str) -> None:
+    print(f"❌ {label}: {message}", flush=True)
+    errors.append(f"{label}: {message}")
 
 def supervisor_node(state: GraphState) -> GraphState:
+    errors = list(state.get("errors") or [])
     for attempt in range(3):
         try:
             llm = ChatGroq(
@@ -52,49 +58,63 @@ Examples:
             intent = response.content.strip().lower().strip(".")
             if intent not in ["sql", "rag", "both"]:
                 intent = "both"
-            print(f"\n🧠 Supervisor → [{intent.upper()}]\n")
+            print(f"\n🧠 Supervisor → [{intent.upper()}]\n", flush=True)
             time.sleep(0.3)
-            return {**state, "intent": intent}
+            return {**state, "intent": intent, "errors": errors}
         except Exception as e:
             err = str(e)
             if "429" in err or "rate limit" in err.lower():
                 wait = (attempt + 1) * 15
-                print(f"⏳ Supervisor rate limit. Waiting {wait}s...")
+                print(f"⏳ Supervisor rate limit. Waiting {wait}s...", flush=True)
                 time.sleep(wait)
             else:
-                return {**state, "intent": "both"}
-    return {**state, "intent": "both"}
+                _record_error(errors, "Supervisor error", err[:200])
+                return {**state, "intent": "both", "errors": errors}
+    _record_error(errors, "Supervisor error", "rate limit after 3 retries")
+    return {**state, "intent": "both", "errors": errors}
 
 def sql_node(state: GraphState) -> GraphState:
-    print("\n🗄️  SQL Agent querying...\n")
+    print("\n🗄️  SQL Agent querying...\n", flush=True)
     from agents.sql_agent import get_sql_answer
+    errors = list(state.get("errors") or [])
     result = get_sql_answer(state["question"])
     if "SQL_FAILED" in result:
-        print("⚠️ SQL failed")
-        return {**state, "sql_answer": None}
-    return {**state, "sql_answer": result}
+        _record_error(errors, "SQL Agent", result)
+        return {**state, "sql_answer": None, "errors": errors}
+    return {**state, "sql_answer": result, "errors": errors}
 
 def rag_node(state: GraphState) -> GraphState:
-    print("\n📄 RAG Agent searching docs...\n")
+    print("\n📄 RAG Agent searching docs...\n", flush=True)
     from agents.rag_agent import get_rag_answer
+    errors = list(state.get("errors") or [])
     result = get_rag_answer(state["question"])
     if "RAG_FAILED" in result:
-        return {**state, "rag_answer": None}
-    return {**state, "rag_answer": result}
+        _record_error(errors, "RAG Agent", result)
+        return {**state, "rag_answer": None, "errors": errors}
+    return {**state, "rag_answer": result, "errors": errors}
 
 def both_node(state: GraphState) -> GraphState:
     """Runs SQL + RAG sequentially for 'both' intent"""
-    print("\n🔄 BOTH: Running SQL + RAG...\n")
+    print("\n🔄 BOTH: Running SQL + RAG...\n", flush=True)
     from agents.sql_agent import get_sql_answer
     from agents.rag_agent import get_rag_answer
+    errors = list(state.get("errors") or [])
 
     sql_result = get_sql_answer(state["question"])
-    sql_answer = None if "SQL_FAILED" in sql_result else sql_result
+    if "SQL_FAILED" in sql_result:
+        _record_error(errors, "SQL Agent", sql_result)
+        sql_answer = None
+    else:
+        sql_answer = sql_result
 
     rag_result = get_rag_answer(state["question"])
-    rag_answer = None if "RAG_FAILED" in rag_result else rag_result
+    if "RAG_FAILED" in rag_result:
+        _record_error(errors, "RAG Agent", rag_result)
+        rag_answer = None
+    else:
+        rag_answer = rag_result
 
-    return {**state, "sql_answer": sql_answer, "rag_answer": rag_answer}
+    return {**state, "sql_answer": sql_answer, "rag_answer": rag_answer, "errors": errors}
 
 def dq_node(state: GraphState) -> GraphState:
     print("\n🔍 DQ Agent checking...\n")

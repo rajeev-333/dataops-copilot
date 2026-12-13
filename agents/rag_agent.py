@@ -19,14 +19,14 @@ def _build_vectorstore():
     from langchain_huggingface import HuggingFaceEmbeddings
     from langchain_community.vectorstores import FAISS
 
-    print("📚 Building FAISS vectorstore...")
+    print("📚 Building FAISS vectorstore...", flush=True)
     embeddings = HuggingFaceEmbeddings(model_name="all-MiniLM-L6-v2")
     loader = TextLoader(DOCS_PATH, encoding="utf-8")
     docs = loader.load()
     splitter = RecursiveCharacterTextSplitter(chunk_size=500, chunk_overlap=50)
     chunks = splitter.split_documents(docs)
     vs = FAISS.from_documents(documents=chunks, embedding=embeddings)
-    print(f"✅ FAISS vectorstore ready: {len(chunks)} chunks")
+    print(f"✅ FAISS vectorstore ready: {len(chunks)} chunks", flush=True)
     return vs
 
 try:
@@ -73,7 +73,7 @@ If the answer is not in the context, say: 'This information is not in the docume
 
         except Exception as e:
             err = str(e)
-            print(f"❌ RAG error (attempt {attempt+1}): {err[:150]}")
+            print(f"❌ RAG error (attempt {attempt+1}): {err[:150]}", flush=True)
             if "429" in err or "rate limit" in err.lower():
                 wait = (attempt + 1) * 15
                 print(f"⏳ Waiting {wait}s...")

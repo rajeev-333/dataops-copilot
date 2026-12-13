@@ -91,7 +91,8 @@ def run_agents(question):
             "sql_answer": None,
             "rag_answer": None,
             "dq_report": None,
-            "final_answer": None
+            "final_answer": None,
+            "errors": []
         })
         return result, None
     except Exception as e:
@@ -106,6 +107,8 @@ def build_trace(result):
         trace.append(f"🔍 **DQ Agent** → Data quality check completed")
     if result.get("rag_answer"):
         trace.append(f"📄 **RAG Agent** → Documentation retrieved")
+    for err in result.get("errors") or []:
+        trace.append(f"⚠️ `{err}`")
     trace.append(f"📋 **Report Agent** → Final answer generated")
     return trace
 
