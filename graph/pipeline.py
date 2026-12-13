@@ -33,7 +33,7 @@ def supervisor_node(state: GraphState) -> GraphState:
     for attempt in range(3):
         try:
             llm = ChatGroq(
-                model="llama-3.1-8b-instant",
+                model="openai/gpt-oss-20b",
                 temperature=0,
                 api_key=os.getenv("GROQ_API_KEY")
             )
